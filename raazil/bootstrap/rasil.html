@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Catch the Dot — Mini Game</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#22c55e;--muted:#93c5fd}
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#061226);color:#e6eef8}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:980px;max-width:100%;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:14px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.7);display:grid;grid-template-columns:1fr 320px;gap:16px}
+    .left{padding:12px;display:flex;flex-direction:column;gap:12px}
+    canvas{background:linear-gradient(180deg,#082033 0%, #051827 100%);border-radius:10px;display:block;width:100%;height:520px}
+    .hud{display:flex;gap:12px;align-items:center}
+    .stat{background:rgba(255,255,255,0.02);padding:8px 12px;border-radius:10px;min-width:80px;text-align:center}
+    .stat .label{font-size:12px;color:var(--muted)}
+    .stat .value{font-weight:700;font-size:20px;margin-top:4px}
+    .right{padding:12px;display:flex;flex-direction:column;gap:12px}
+    h1{margin:0;font-size:20px}
+    p.small{margin:0;color:#c1d8ff}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--panel);border:1px solid rgba(255,255,255,0.03);color:inherit;padding:8px 10px;border-radius:10px;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),#1fb36b);color:#021214;border:0}
+    .muted{color:#98a8c9;font-size:13px}
+    footer{font-size:12px;color:#98a8c9}
+    @media (max-width:880px){.card{grid-template-columns:1fr;}.right{order:2}.left{order:1}.hud{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="left">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h1>Catch the Dot</h1>
+            <p class="small">Click (or tap) the moving dot to score points. The dot gets faster. Survive as long as you can!</p>
+          </div>
+          <div class="hud">
+            <div class="stat"><div class="label">Score</div><div id="score" class="value">0</div></div>
+            <div class="stat"><div class="label">Time</div><div id="time" class="value">60</div></div>
+            <div class="stat"><div class="label">High</div><div id="high" class="value">0</div></div>
+          </div>
+        </div>
+
+        <canvas id="gameCanvas" width="900" height="520" title="Catch the dot: click to score"></canvas>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="muted">Made with plain HTML/CSS/JS • Responsive • Local high score</div>
+          <div>
+            <button id="pauseBtn">Pause</button>
+            <button id="restartBtn" class="primary">Restart</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="right">
+        <div style="background:rgba(255,255,255,0.02);padding:12px;border-radius:10px">
+          <h3 style="margin:0 0 8px 0">How to play</h3>
+          <ol style="margin:0 0 8px 18px;color:#cde7ff">
+            <li>Click/tap the dot as it moves around the canvas.</li>
+            <li>Each hit increases your score and makes the dot slightly smaller and faster.</li>
+            <li>Game lasts for the countdown timer — try beat the high score saved in your browser.</li>
+          </ol>
+          <div class="muted">Controls: Click/tap target • <strong>Space</strong> to pause/resume</div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.02);padding:12px;border-radius:10px">
+          <h3 style="margin:0 0 8px 0">Settings</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label class="muted">Difficulty</label>
+            <select id="difficulty">
+              <option value="easy">Easy</option>
+              <option value="normal" selected>Normal</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div style="margin-top:8px"><label class="muted">Duration (seconds)</label>
+            <input id="duration" type="number" min="10" max="300" value="60" style="width:100%;padding:6px;margin-top:6px;border-radius:8px;background:#071225;color:#e8f5ff;border:1px solid rgba(255,255,255,0.03)" /></div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.02);padding:12px;border-radius:10px">
+          <h3 style="margin:0 0 8px 0">Tips</h3>
+          <ul style="margin:0 0 0 18px;color:#cde7ff">
+            <li>Predict where it's moving — it slightly drifts in a direction.</li>
+            <li>Wider taps on mobile help — the hit area is forgiving.</li>
+            <li>Change difficulty or duration between rounds.</li>
+          </ul>
+        </div>
+
+        <footer>Have fun — try to beat your own high score!</footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Simple "Catch the Dot" mini-game
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const timeEl = document.getElementById('time');
+    const highEl = document.getElementById('high');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const difficultySelect = document.getElementById('difficulty');
+    const durationInput = document.getElementById('duration');
+
+    // State
+    let score = 0;
+    let timeLeft = parseInt(durationInput.value,10);
+    let running = true;
+    let lastTime = performance.now();
+    let dot = { x: 100, y: 100, r: 28, vx: 150, vy: 100 }; // pixels per second
+    let speedMultiplier = 1;
+    let countdownInterval = null;
+
+    // Load high score from localStorage
+    const HIGH_KEY = 'catch-dot-highscore-v1';
+    let high = parseInt(localStorage.getItem(HIGH_KEY) || '0', 10);
+    highEl.textContent = high;
+
+    // Responsive canvas sizing
+    function resizeCanvas(){
+      // keep internal resolution 900x520 for crispness but scale with CSS
+      // canvas width/height attributes already set in markup; no change needed
+      // adjust if you want dynamic size based on container
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // Difficulty presets
+    function applyDifficulty(){
+      const d = difficultySelect.value;
+      if(d === 'easy'){ dot.r = 36; speedMultiplier = 0.8; }
+      else if(d === 'normal'){ dot.r = 28; speedMultiplier = 1; }
+      else { dot.r = 22; speedMultiplier = 1.4; }
+    }
+    applyDifficulty();
+
+    // Start / restart
+    function startGame(){
+      score = 0;
+      scoreEl.textContent = score;
+      timeLeft = Math.max(10, Math.min(300, parseInt(durationInput.value,10)||60));
+      timeEl.textContent = timeLeft;
+      running = true;
+      dot.x = canvas.width/2; dot.y = canvas.height/2;
+      // random velocity
+      const angle = Math.random()*Math.PI*2;
+      const baseSpeed = 100 * speedMultiplier;
+      dot.vx = Math.cos(angle)*baseSpeed;
+      dot.vy = Math.sin(angle)*baseSpeed;
+      // clear any old interval
+      if(countdownInterval) clearInterval(countdownInterval);
+      countdownInterval = setInterval(()=>{
+        if(running){ timeLeft--; timeEl.textContent = timeLeft; }
+        if(timeLeft <= 0) endGame();
+      },1000);
+    }
+
+    function endGame(){
+      running = false;
+      clearInterval(countdownInterval);
+      pauseBtn.textContent = 'Paused';
+      // update high
+      if(score > high){ high = score; localStorage.setItem(HIGH_KEY, String(high)); highEl.textContent = high; }
+      // show simple alert
+      setTimeout(()=>{
+        alert('Time! Your score: ' + score + '\nHigh score: ' + high);
+      }, 50);
+    }
+
+    // Game loop
+    function loop(now){
+      const dt = Math.min(0.033, (now - lastTime)/1000); // cap delta
+      lastTime = now;
+      if(running){
+        update(dt);
+        render();
+      } else {
+        render(true);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt){
+      // move dot
+      dot.x += dot.vx * dt;
+      dot.y += dot.vy * dt;
+      // bounce off walls
+      if(dot.x - dot.r < 0){ dot.x = dot.r; dot.vx *= -1; }
+      if(dot.x + dot.r > canvas.width){ dot.x = canvas.width - dot.r; dot.vx *= -1; }
+      if(dot.y - dot.r < 0){ dot.y = dot.r; dot.vy *= -1; }
+      if(dot.y + dot.r > canvas.height){ dot.y = canvas.height - dot.r; dot.vy *= -1; }
+      // gradual drift (gives predictable movement)
+      dot.vx *= 1.0001; dot.vy *= 1.0001;
+    }
+
+    function render(paused=false){
+      // clear
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // background grid subtle
+      drawBackgroundGrid();
+      // draw dot with glow
+      ctx.save();
+      const grad = ctx.createRadialGradient(dot.x, dot.y, dot.r*0.2, dot.x, dot.y, dot.r*1.6);
+      grad.addColorStop(0, 'rgba(34,197,94,0.95)');
+      grad.addColorStop(0.5, 'rgba(34,197,94,0.35)');
+      grad.addColorStop(1, 'rgba(34,197,94,0.05)');
+      ctx.fillStyle = grad;
+      // shadow/glow
+      ctx.beginPath(); ctx.arc(dot.x, dot.y, dot.r*1.6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#12b76a';
+      ctx.beginPath(); ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+
+      if(paused){
+        ctx.save(); ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = '#e7fbef'; ctx.font = '28px Inter, Arial'; ctx.textAlign='center'; ctx.fillText('PAUSED', canvas.width/2, canvas.height/2);
+        ctx.restore();
+      }
+    }
+
+    function drawBackgroundGrid(){
+      ctx.save();
+      ctx.globalAlpha = 0.05;
+      ctx.fillStyle = '#a8d5ff';
+      const step = 40;
+      for(let x=0;x<canvas.width;x+=step){ ctx.fillRect(x,0,1,canvas.height); }
+      for(let y=0;y<canvas.height;y+=step){ ctx.fillRect(0,y,canvas.width,1); }
+      ctx.restore();
+    }
+
+    // click handler
+    function onPointerDown(e){
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+      const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+      // check distance
+      const dx = x - dot.x; const dy = y - dot.y; const dist = Math.sqrt(dx*dx + dy*dy);
+      const hitRadius = Math.max(dot.r, 36); // forgiving hit area
+      if(dist <= hitRadius){
+        // hit!
+        score++;
+        scoreEl.textContent = score;
+        // make dot smaller and faster slightly
+        dot.r = Math.max(10, dot.r - 0.9);
+        const speedUp = 1.06 + Math.random()*0.02;
+        dot.vx *= speedUp; dot.vy *= speedUp;
+        // nudge velocity to random direction a bit
+        const a = (Math.random()-0.5)*0.8;
+        const cos = Math.cos(a), sin = Math.sin(a);
+        const nvx = dot.vx * cos - dot.vy * sin;
+        const nvy = dot.vx * sin + dot.vy * cos;
+        dot.vx = nvx; dot.vy = nvy;
+        // move dot slightly away so it's not on the same position
+        dot.x += (Math.sign(dot.vx)||1) * (dot.r + 8);
+        dot.y += (Math.sign(dot.vy)||1) * (dot.r + 8);
+      }
+    }
+
+    // Buttons
+    pauseBtn.addEventListener('click', ()=>{
+      running = !running;
+      pauseBtn.textContent = running ? 'Pause' : 'Resume';
+    });
+    restartBtn.addEventListener('click', ()=>{ applyDifficulty(); startGame(); pauseBtn.textContent = 'Pause'; });
+    difficultySelect.addEventListener('change', ()=>{ applyDifficulty(); });
+
+    // Space to pause/resume
+    window.addEventListener('keydown', (ev)=>{ if(ev.code === 'Space'){ ev.preventDefault(); running = !running; pauseBtn.textContent = running ? 'Pause' : 'Resume'; }});
+
+    // pointer events
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('touchstart', onPointerDown);
+
+    // initialize
+    resizeCanvas(); startGame(); requestAnimationFrame(loop);
+
+    // small helper for nicer canvas crispness on hi-dpi screens
+    (function hiDPIScale(){
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width; const h = canvas.height;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      ctx.scale(dpr,dpr);
+    })();
+  </script>
+</body>
+</html>
